@@ -54,6 +54,11 @@
   body.touch #fare{top:230px;right:14px}
   body.touch #say{bottom:auto;top:150px}
   @media (max-width:900px){#overlay{font-size:14px!important;gap:5px!important}#overlay h1{font-size:54px!important;-webkit-text-stroke-width:9px!important}button{font-size:26px}.chip{font-size:13px;border-width:3px}#msg{font-size:44px;-webkit-text-stroke-width:7px}}
+  #nitro{bottom:104px;right:26px;background:#fff8e7;font-size:20px;transform:rotate(-2deg);border-width:4px;border-radius:12px;padding:2px 10px 6px;width:150px}
+  #nitro i{display:block;height:12px;border:3px solid var(--ink);border-radius:8px;overflow:hidden;background:#ddd}
+  #nitro b{display:block;height:100%;width:0;background:#35b6ff}
+  #nitro.ready b{background:linear-gradient(90deg,#35b6ff,#ff7a1a)}
+  body.touch #nitro{bottom:auto;top:10px;right:150px}
   #stream{bottom:8px;left:12px;font:12px system-ui;color:var(--ink);opacity:.7;letter-spacing:0}
   #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     background:radial-gradient(circle,#f2b632cc,#c8641eee);color:var(--ink);text-align:center;font-size:26px}
@@ -78,18 +83,19 @@
 <div id="clock" class="ui badge"><small>TIME</small><span id="time">60</span></div>
 <div id="fare" class="ui badge"><span id="fareTxt"></span><i><b id="fareBar"></b></i></div>
 <div id="hint" class="ui badge"></div>
+<div id="nitro" class="ui badge">NITRO<i><b id="nitroBar"></b></i></div>
 <div id="speed" class="ui badge"><span id="kmh">0</span><small>KM/H</small></div>
 <div id="msg" class="ui"></div>
 <div id="combo" class="ui badge"></div>
 <div id="goals" class="ui badge"></div>
 <div id="say" class="ui badge"></div>
 <div id="touch" class="ui"><b data-k="KeyA" style="left:3%;bottom:7%">◀</b><b data-k="KeyD" style="left:calc(5% + 15vmin);bottom:7%">▶</b><b data-k="KeyH" style="left:3%;bottom:calc(11% + 15vmin)">HORN</b>
-  <b data-k="KeyW" style="right:3%;bottom:7%">GO</b><b data-k="KeyS" style="right:calc(5% + 15vmin);bottom:7%">BRAKE</b><b data-k="ShiftLeft" style="right:3%;bottom:calc(11% + 15vmin)">BOOST</b><b data-k="Space" style="right:calc(5% + 15vmin);bottom:calc(11% + 15vmin)">DRIFT</b></div>
+  <b data-k="KeyW" style="right:3%;bottom:7%">GO</b><b data-k="KeyS" style="right:calc(5% + 15vmin);bottom:7%">BRAKE</b><b data-k="ShiftLeft" style="right:3%;bottom:calc(11% + 15vmin)">BOOST</b><b data-k="Space" style="right:calc(5% + 15vmin);bottom:calc(11% + 15vmin)">DRIFT</b><b data-k="KeyN" style="right:3%;bottom:calc(15% + 30vmin)">NITRO</b></div>
 <canvas id="map" class="ui" width="168" height="178"></canvas>
 <div id="stream" class="ui"></div>
 <div id="overlay">
   <h1>MOTO RUSH</h1>
-  <p id="keysHelp">W / ↑ GO · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST · SPACE DRIFT · H HORN · M MUSIC · ESC END RIDE</p>
+  <p id="keysHelp">W / ↑ GO · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST · N NITRO · SPACE DRIFT · H HORN · M MUSIC · ESC END RIDE</p>
   <p>STOP IN A <span style="color:#c98a00">YELLOW RING</span> TO PICK UP · RACE TO THE <span style="color:#2f7d4f">GREEN BEAM</span></p>
   <p>RING COLOUR = TRIP: <span style="color:#c98a00">SHORT</span> · <span style="color:#e2711d">MEDIUM</span> · <span style="color:#c8372d">LONG</span> · NEAR MISSES, JUMPS, DRIFTS AND SMASHES PAY TIPS</p>
   <div id="modes" class="row"></div>
@@ -898,6 +904,7 @@ const sfx = {
   coin() { const t = actx.currentTime; blip(988, t, 0.1, 'square', 0.06); blip(1319, t + 0.08, 0.3, 'square', 0.06); },
   combo(n) { blip(520 * 2 ** (n / 12), actx.currentTime, 0.14, 'triangle', 0.14); },
   pickup() { const t = actx.currentTime; [0, 2, 4].forEach((d, k) => blip(note(d, 2), t + k * 0.07, 0.16, 'triangle', 0.12)); },
+  nitro() { const t = actx.currentTime; hit(t, 0.9, 1400, 0.3); blip(180, t, 0.8, 'sawtooth', 0.12, out, 720); },
   land() { blip(110, actx.currentTime, 0.18, 'sine', 0.35, out, 45); },
   honk() { tone([350, 440], 0.28, 'square', 0.04); },
   dhol() { const t = actx.currentTime; for (let k = 0; k < 8; k++) blip(k % 3 ? 180 : 100, t + k * 0.14, 0.12, 'sine', 0.3, out, k % 3 ? 120 : 50); },
@@ -970,6 +977,8 @@ const FITS = { red: { name: 'RED KURTA', cost: 0, shirt: 0xc8372d, helmet: 0xffd
   green: { name: 'GREEN KURTA', cost: 400, shirt: 0x2f7d4f, helmet: 0xe2711d }, gold: { name: 'GOLD STAR', cost: 2500, shirt: 0xe6b422, helmet: 0x2a1a12 } };
 const MODES = { timed: 'TIMED RUN', sprint: '10 FARES RACE', free: 'FREE RIDE' };
 const look = {};
+let nitro = 0.5, nitroOn = false, flameT = 0; // tank 0..1: fills slowly and with every stunt, burns in 2.5 s while N is held
+const flameMat = [0x4fc3ff, 0xffb040, 0xfff0c0].map(c => new THREE.MeshBasicMaterial({ color: c }));
 let mode = 'timed', BK = BIKES.classic, elapsed = 0, rainAt = rand(20, 50), sayT = 0, splashT = 0, trainJumped = false;
 function applyLook() { const b = BIKES[save.bike], f = FITS[save.fit]; look.body?.color.set(b.color); look.shirt?.color.set(f.shirt); look.helmet?.color.set(f.helmet); }
 function drawMenu() {
@@ -998,6 +1007,7 @@ function say(kind) {
 // stunts pay a tip that grows with the combo; the combo dies if you go 4 s without one, or crash
 function stunt(name, base) {
   combo = Math.min(combo + 1, 9); comboT = 4; bestCombo = Math.max(bestCombo, combo);
+  nitro = Math.min(1, nitro + 0.12);
   const amt = base * combo, key = name.toLowerCase().replace(/ /g, ''); cash += amt; tips += amt; sfx.combo(combo); count(key); say(key);
   $('combo').textContent = `${name} +₹${amt} · ×${combo}`; $('combo').style.display = 'block';
 }
@@ -1175,7 +1185,14 @@ function smash(w) {
 function update(dt, now) {
   const up = keys.KeyW || keys.ArrowUp, down = keys.KeyS || keys.ArrowDown;
   const steerIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const boost = boosting = !!(keys.ShiftLeft || keys.ShiftRight), max = (boost ? 58 : 40) * BK.max;
+  const want = !!(keys.KeyN || keys.KeyF);
+  if (!nitroOn && want && nitro > 0.15) { nitroOn = true; sfx.nitro(); flash('NITRO!'); shake = 0.25; } else if (nitroOn && (!want || nitro <= 0)) nitroOn = false;
+  nitro = clamp(nitro + (nitroOn ? -dt / 2.5 : dt / 40), 0, 1);
+  if (nitroOn) {
+    speed = Math.min(84 * BK.max, Math.max(speed, 0) + 75 * dt);
+    if ((flameT -= dt) <= 0) { flameT = 0.025; const b = add(new THREE.Mesh(bitGeo, pick(flameMat)), pos.x - Math.sin(heading) * 0.9 + rand(-0.15, 0.15), alt + 0.45, pos.z - Math.cos(heading) * 0.9); b.scale.setScalar(rand(0.5, 0.9)); b.v = new THREE.Vector3(-Math.sin(heading) * 6 + rand(-1, 1), rand(-0.3, 1), -Math.cos(heading) * 6 + rand(-1, 1)); b.life = 0.3; b.smoke = true; bits.push(b); }
+  }
+  const boost = boosting = !!(keys.ShiftLeft || keys.ShiftRight) || nitroOn, max = (nitroOn ? 84 : boost ? 58 : 40) * BK.max;
   if (up) speed += (boost ? 45 : 28) * BK.acc * dt;
   else if (down) speed -= (speed > 0 ? 55 : 18) * dt;
   else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 10 * dt);
@@ -1413,10 +1430,11 @@ function render(dt, now) {
   camera.position.copy(pos).add(camOff); camera.position.y += alt * 0.8;
   if (shake > 0) { shake -= dt; camera.position.x += rand(-0.3, 0.3); camera.position.y += rand(-0.3, 0.3); }
   camera.lookAt(pos.x + Math.sin(heading) * 4, 1.4 + alt * 0.8, pos.z + Math.cos(heading) * 4);
-  camera.fov = 66 + Math.min(Math.abs(speed), 58) * 0.18; camera.updateProjectionMatrix();
+  camera.fov = 66 + Math.min(Math.abs(speed), 90) * 0.18; camera.updateProjectionMatrix();
 
   put('time', mode === 'timed' ? Math.ceil(time) : mode === 'free' ? '∞' : Math.floor(elapsed));
   rain.visible = rainK > 0.01; rainMat.uniforms.k.value = rainK; rainMat.uniforms.cam.value.copy(camera.position); if (rainG) rainG.gain.value = rainK * 0.1;
+  $('nitroBar').style.width = (nitro * 100).toFixed(0) + '%'; if (hud.nit !== (nitro > 0.15)) $('nitro').classList.toggle('ready', hud.nit = nitro > 0.15);
   put('cash', '₹' + cash); put('rides', 'RIDES ' + rides); put('kmh', Math.round(Math.abs(speed) * 3));
   if (hud.low !== (mode === 'timed' && time < 10)) $('clock').classList.toggle('low', hud.low = mode === 'timed' && time < 10);
   if (hud.fare !== !!ride) $('fare').style.display = (hud.fare = !!ride) ? 'block' : 'none';
@@ -1484,7 +1502,7 @@ renderer.setAnimationLoop(now => {
   render(dtS, now / 1000);
 });
 window.__game = { get speed() { return speed; }, get time() { return time; }, get ride() { return ride; }, get cash() { return cash; }, waiting, animals, cars, blocks, pos, scene, camera, renderer,
-  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, crowd, get alt() { return alt; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set rain(v) { rainAt = v ? elapsed : 1e9; }, get rainK() { return rainK; }, goals, save, smashed, FLY, get elapsed() { return elapsed; }, get rides() { return rides; }, set rides(v) { rides = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
+  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, crowd, get alt() { return alt; }, get nitro() { return nitro; }, set nitro(v) { nitro = v; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set rain(v) { rainAt = v ? elapsed : 1e9; }, get rainK() { return rainK; }, goals, save, smashed, FLY, get elapsed() { return elapsed; }, get rides() { return rides; }, set rides(v) { rides = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
 </script>
 </body>
 </html>
