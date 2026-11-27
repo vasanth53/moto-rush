@@ -2,11 +2,17 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Moto Rush</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Baloo+2:wght@800&display=swap" rel="stylesheet">
+<meta name="description" content="Arcade scooter-taxi game in an Indian city. Pick up riders, dodge cows, jump the railway.">
+<meta property="og:title" content="Moto Rush">
+<meta property="og:description" content="Arcade scooter-taxi game in an Indian city. Pick up riders, dodge cows, jump the railway.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vasanth53.github.io/moto-rush/">
+<meta property="og:image" content="https://vasanth53.github.io/moto-rush/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
   :root{--ink:#2a1a12;--yellow:#f2b632;--orange:#e2711d;--green:#4f9d69;--red:#c8372d}
   body{margin:0;overflow:hidden;background:#f3e2c4;font-family:Bangers,Impact,'Arial Black',sans-serif;letter-spacing:.05em;user-select:none}
@@ -31,6 +37,23 @@
     -webkit-mask:radial-gradient(circle,transparent 38%,#000 75%);mask:radial-gradient(circle,transparent 38%,#000 75%);animation:spin .12s steps(2) infinite}
   #combo{top:128px;left:26px;background:var(--orange);color:#fff8e7;font-size:22px;transform:rotate(-3deg);border-width:4px;border-radius:12px;display:none}
   #map{left:16px;bottom:30px;border:5px solid var(--ink);border-radius:14px;box-shadow:5px 6px 0 var(--ink);transform:rotate(-2deg);background:#6a655f}
+  #goals{top:120px;right:20px;background:#fff8e7;font-size:17px;transform:rotate(1deg);border-width:4px;border-radius:12px;padding:4px 12px;line-height:1.35}
+  #goals s{opacity:.5}
+  #say{bottom:84px;left:50%;transform:translateX(-50%);background:#fff8e7;font-size:26px;border-radius:26px;display:none;white-space:nowrap}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:920px}
+  .chip{cursor:pointer;background:#fff8e7;border:4px solid var(--ink);border-radius:12px;padding:1px 12px;font-size:20px;box-shadow:3px 4px 0 var(--ink)}
+  .chip.on{background:var(--yellow)} .chip.locked{background:#ddd}
+  #touch{inset:0;display:none}
+  body.touch.playing #touch{display:block}
+  #touch b{position:absolute;pointer-events:auto;touch-action:none;width:15vmin;height:15vmin;min-width:62px;min-height:62px;border-radius:50%;border:4px solid var(--ink);background:#fff8e7bb;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:normal}
+  #touch b.down{background:var(--yellow)}
+  body.touch #hint, body.touch #goals, body.touch #keysHelp, body.touch #credits{display:none}
+  body.touch .badge{zoom:.62}
+  body.touch #map{bottom:auto;top:64px;right:8px;left:auto;zoom:.6}
+  body.touch #speed{bottom:auto;top:10px;right:10px}
+  body.touch #fare{top:230px;right:14px}
+  body.touch #say{bottom:auto;top:150px}
+  @media (max-width:900px){#overlay{font-size:14px!important;gap:5px!important}#overlay h1{font-size:54px!important;-webkit-text-stroke-width:9px!important}button{font-size:26px}.chip{font-size:13px;border-width:3px}#msg{font-size:44px;-webkit-text-stroke-width:7px}}
   #stream{bottom:8px;left:12px;font:12px system-ui;color:var(--ink);opacity:.7;letter-spacing:0}
   #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     background:radial-gradient(circle,#f2b632cc,#c8641eee);color:var(--ink);text-align:center;font-size:26px}
@@ -46,7 +69,7 @@
   @keyframes pulse{to{transform:scale(1.12)}}
   @keyframes spin{to{transform:rotate(4.5deg)}}
 </style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
 <div id="lines" class="ui"></div>
@@ -58,14 +81,20 @@
 <div id="speed" class="ui badge"><span id="kmh">0</span><small>KM/H</small></div>
 <div id="msg" class="ui"></div>
 <div id="combo" class="ui badge"></div>
+<div id="goals" class="ui badge"></div>
+<div id="say" class="ui badge"></div>
+<div id="touch" class="ui"><b data-k="KeyA" style="left:3%;bottom:7%">◀</b><b data-k="KeyD" style="left:calc(5% + 15vmin);bottom:7%">▶</b><b data-k="KeyH" style="left:3%;bottom:calc(11% + 15vmin)">HORN</b>
+  <b data-k="KeyW" style="right:3%;bottom:7%">GO</b><b data-k="KeyS" style="right:calc(5% + 15vmin);bottom:7%">BRAKE</b><b data-k="ShiftLeft" style="right:3%;bottom:calc(11% + 15vmin)">BOOST</b><b data-k="Space" style="right:calc(5% + 15vmin);bottom:calc(11% + 15vmin)">DRIFT</b></div>
 <canvas id="map" class="ui" width="168" height="178"></canvas>
 <div id="stream" class="ui"></div>
 <div id="overlay">
   <h1>MOTO RUSH</h1>
-  <p>W / ↑ GO · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST · SPACE DRIFT · H HORN · M MUSIC</p>
+  <p id="keysHelp">W / ↑ GO · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST · SPACE DRIFT · H HORN · M MUSIC · ESC END RIDE</p>
   <p>STOP IN A <span style="color:#c98a00">YELLOW RING</span> TO PICK UP · RACE TO THE <span style="color:#2f7d4f">GREEN BEAM</span></p>
   <p>RING COLOUR = TRIP: <span style="color:#c98a00">SHORT</span> · <span style="color:#e2711d">MEDIUM</span> · <span style="color:#c8372d">LONG</span> · NEAR MISSES, JUMPS, DRIFTS AND SMASHES PAY TIPS</p>
-  <p>COWS OWN THE ROAD. HONK!</p>
+  <div id="modes" class="row"></div>
+  <div id="shop" class="row"></div>
+  <p id="bank"></p>
   <div id="bar"><b></b></div>
   <button id="go" disabled>LOADING…</button>
 </div>
@@ -166,13 +195,29 @@ const SKYK = [
 const lampMat = new THREE.MeshBasicMaterial({ color: 0xffb860, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0x555555 }), cloudMat = new THREE.MeshBasicMaterial({ color: 0xfff4e0, fog: false });
 const headMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-let tod = 0, GLOW;
+let tod = 0, GLOW, rainK = 0;
+const roadMat = mat(0x6a655f), DRY = C(0x6a655f), WET = C(0x3a424c), RAINCOL = C(0x7f8890), rc = C(0);
+// every car's headlights are one instanced glow decal, drawn only at night
+const carGlow = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), headMat, 48), dummy = new THREE.Object3D();
+carGlow.frustumCulled = false; carGlow.count = 0; scene.add(carGlow);
+// monsoon rain: streaks in a box that follows the camera, animated entirely in the vertex shader
+const rainGeo = new THREE.BufferGeometry(), RAIN_N = 1400, rpos = new Float32Array(RAIN_N * 6), rtip = new Float32Array(RAIN_N * 2);
+for (let i = 0; i < RAIN_N; i++) { const x = Math.random() * 60, y = Math.random() * 30, z = Math.random() * 60; rpos.set([x, y, z, x, y, z], i * 6); rtip[i * 2 + 1] = 1; }
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rpos, 3)); rainGeo.setAttribute('tip', new THREE.BufferAttribute(rtip, 1));
+const rainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: TIME, k: { value: 0 }, cam: { value: new THREE.Vector3() } },
+  vertexShader: `attribute float tip; uniform float time; uniform vec3 cam;
+    void main(){ vec3 p = position; p.y = mod(p.y - time * 38.0, 30.0) + tip * 1.1 + cam.y - 9.0; p.xz = mod(p.xz - cam.xz, 60.0) - 30.0 + cam.xz; p.x += tip * 0.12; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+  fragmentShader: 'uniform float k; void main(){ gl_FragColor = vec4(0.8, 0.88, 1.0, 0.4 * k); }' });
+const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
 function setSky(t) {
   const [i, j, f] = t < 0.35 ? [0, 0, 0] : t < 0.5 ? [0, 1, (t - 0.35) / 0.15] : t < 0.6 ? [1, 2, (t - 0.5) / 0.1] : t < 0.9 ? [2, 2, 0] : [2, 0, (t - 0.9) / 0.1];
   const a = SKYK[i], b = SKYK[j], L = (x, y) => x + (y - x) * f, n = L(a.night, b.night), u = sky.material.uniforms;
   sun.color.lerpColors(a.sun, b.sun, f); sun.intensity = L(a.sunI, b.sunI);
   hemi.color.lerpColors(a.sky, b.sky, f); hemi.groundColor.lerpColors(a.gnd, b.gnd, f); hemi.intensity = L(a.hemiI, b.hemiI);
   scene.fog.color.lerpColors(a.hor, b.hor, f); u.horizon.value.copy(scene.fog.color); u.zenith.value.lerpColors(a.zen, b.zen, f); u.day.value = 1 - n;
+  // rain: dimmer sun, grey haze that closes in, dark wet roads
+  rc.copy(RAINCOL).multiplyScalar(1 - 0.75 * n); sun.intensity *= 1 - 0.55 * rainK; scene.fog.color.lerp(rc, rainK * 0.7); scene.fog.far = 165 - 50 * rainK;
+  u.horizon.value.copy(scene.fog.color); u.zenith.value.lerp(rc, rainK * 0.8); roadMat.color.lerpColors(DRY, WET, rainK);
   cloudMat.color.copy(hemi.color); lampMat.opacity = n * 0.3; bulbMat.color.setRGB(0.3 + n * 0.7, 0.3 + n * 0.6, 0.3 + n * 0.3);
   headMat.opacity = n * 0.3; post.uniforms.dots.value = 1 - 0.75 * n;
   if (CITY) CITY.emissiveIntensity = n * 0.7; // lit windows and shop signs
@@ -480,6 +525,13 @@ function streamChunks() { // lazy city: build at most one missing block per fram
 const cones = [], gates = [];
 let train;
 const ramps = [];
+// railway overbridge on one cross road: ramp up, flat deck over the tracks, ramp down. You can also ride underneath.
+const FLY = { x: 3 * CELL + ROAD / 2, z0: TRACK_Z - 62, z1: TRACK_Z + 62, ramp: 26, h: 5.2, w: 2.4 };
+function deckH(x, z) { // deck height here, or -1 when not over the bridge
+  if (Math.abs(x - FLY.x) > FLY.w || z < FLY.z0 || z > FLY.z1) return -1;
+  return FLY.h * Math.min(1, (z - FLY.z0) / FLY.ramp, (FLY.z1 - z) / FLY.ramp);
+}
+console.assert(deckH(FLY.x, TRACK_Z) === FLY.h && deckH(FLY.x + 5, TRACK_Z) === -1 && deckH(FLY.x, FLY.z0) === 0, 'deckH');
 function rampH(x, z) { // height of a ramp hump under this point, 0 on flat ground
   for (const r of ramps) { const u = r.alongX ? x - r.x : z - r.z, v = r.alongX ? z - r.z : x - r.x; if (Math.abs(u) < 5 && Math.abs(v) < 1.6) return 1.5 * (1 - Math.abs(u) / 5); }
   return 0;
@@ -525,7 +577,7 @@ function sway(material, amount) {
 }
 function buildStatic() {
   add(new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), mat(0xc9b083)), SIZE / 2, -0.06, SIZE / 2).receiveShadow = true;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), mat(0x6a655f)); road.receiveShadow = true; add(road, SIZE / 2, 0, SIZE / 2);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), roadMat); road.receiveShadow = true; add(road, SIZE / 2, 0, SIZE / 2);
   // lane dashes and zebra crossings
   const paint = [];
   for (let i = 0; i <= N; i++) {
@@ -567,7 +619,7 @@ function buildStatic() {
     for (const s of [-1, 1]) for (let q = 0; q < 7; q++) if (k || q === 0 || q === 6) TG.box(x - 5.1 + q * 1.7, 2.95, s * 1.5, 1.15, 0.95, 0.1, C(0x1f2d4d));
     if (!k) TG.box(x + 6.65, 1.2, 0, 0.2, 0.5, 2, C(0xe6b422));
   }
-  train = { g: add(TG.mesh(), 0, 0, TRACKS[0]), x: -100, len: 7 * 14, z: TRACKS[0], v: 26, honked: false };
+  train = { g: add(TG.mesh(), 0, 0, TRACKS[0]), x: -100, len: 7 * 14, z: TRACKS[0], v: 26, cur: 26, state: 0, wait: 0, honked: false };
   const posts = new Geo(), bar = new Geo();
   bar.box((ROAD - 1.2) / 2, 0, 0, ROAD - 1.2, 0.25, 0.25, WHITE, [CELLUV[STRIPE][0], CELLUV[STRIPE][1], CELLUV[STRIPE][2], CELLUV[STRIPE][1] + 0.02]);
   const barGeo = bar.geometry();
@@ -585,7 +637,7 @@ function buildStatic() {
   for (let i = 0; i < N; i++) for (const alongX of [true, false]) {
     const c = (i + 1) * CELL + 0.7, line = [];
     for (let s = 6; s < SIZE; s += 18) { if (s % CELL < ROAD + 1) continue; line.push(alongX ? { x: s, z: c, alongX } : { x: c, z: s, alongX }); }
-    line.forEach((p, k) => { poles.push(p); addWall(p.x - 0.2, p.x + 0.2, p.z - 0.2, p.z + 0.2).prop = p; if (k) for (const o of [-0.75, 0.75]) sag(line[k - 1], p, 7.6, o, alongX ? 0 : 1, alongX ? 1 : 0); });
+    line.forEach((p, k) => { poles.push(p); addWall(p.x - 0.2, p.x + 0.2, p.z - 0.2, p.z + 0.2).prop = p; if (k) for (const o of [-0.75, 0.75]) { const s0 = wire.length; sag(line[k - 1], p, 7.6, o, alongX ? 0 : 1, alongX ? 1 : 0); const r = [s0, wire.length]; (line[k - 1].wr ||= []).push(r); (p.wr ||= []).push(r); } });
   }
   instanced(new THREE.CylinderGeometry(0.16, 0.2, 8, 6), mat(0xb9b2a6), poles, (d, p) => d.position.set(p.x, 4, p.z));
   instanced(new THREE.BoxGeometry(1.9, 0.16, 0.16), mat(0x8a5a36), poles, (d, p) => { d.position.set(p.x, 7.6, p.z); d.rotation.y = p.alongX ? Math.PI / 2 : 0; });
@@ -631,6 +683,8 @@ function buildStatic() {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(flagPos, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(flagCol, 3));
   scene.add(new THREE.Mesh(fg, sway(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.1)));
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
+  const wpos = wg.attributes.position, worig = Float32Array.from(wpos.array);
+  for (const p of poles) p.toggle = gone => { for (const [a, e] of p.wr || []) for (let i = a + 1; i < e; i += 3) wpos.array[i] = gone ? -99 : worig[i]; wpos.needsUpdate = true; };
   scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a1a12 })));
 
   // road works: barricades and cones by the kerb
@@ -655,6 +709,13 @@ function buildStatic() {
   S.box(tx, 10.2, tz, 2.8, 0.4, 2.8, RUST); S.box(tx, 13.5, tz, 3, 0.4, 3, RUST);
   for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) S.wall(tx + nx * 1.22, tz + nz * 1.22, nx, nz, 2.2, 10.7, 12.9, CELLUV[11], WHITE);
   S.add(domeGeo, M4(tx, 13.7, tz), RUST); addWall(tx - 2.5, tx + 2.5, tz - 2.5, tz + 2.5);
+  { // the overbridge
+    const { x, z0, z1, ramp, h } = FLY, CON = C(0xb9b2a6), flat = z1 - z0 - 2 * ramp, len = Math.hypot(ramp, h), ang = Math.atan2(h, ramp);
+    S.box(x, h - 0.2, (z0 + z1) / 2, 4.8, 0.4, flat, CON);
+    for (const sx of [-2.5, 2.5]) S.box(x + sx, h + 0.3, (z0 + z1) / 2, 0.25, 0.7, flat, RUST);
+    for (const pz of [z0 + 17, z0 + 23, TRACK_Z - 16, TRACK_Z - 9, TRACK_Z + 9, TRACK_Z + 16, z1 - 23, z1 - 17]) { const ph = deckH(x, pz) - 0.3; for (const sx of [-2, 2]) S.box(x + sx, ph / 2, pz, 0.6, ph, 0.6, CON); }
+    for (const up of [1, -1]) { const r = box(4.8, 0.4, len, 0xb9b2a6); r.rotation.x = -up * ang; add(r, x, h / 2 - 0.2, up > 0 ? z0 + ramp / 2 : z1 - ramp / 2); }
+  }
   for (const m of medians) { const w = m.alongX ? 24 : 1.4, d = m.alongX ? 1.4 : 24; S.box(m.x, 0.25, m.z, w, 0.5, d, CREAM); S.box(m.x, 0.53, m.z, w - 0.4, 0.08, d - 0.4, GRASS); }
   // city wall on three sides
   for (let s = 2; s < SIZE; s += 4) { S.wall(-0.3, s, 1, 0, 4, 0, 3, CELLUV[BRICK], WHITE); S.wall(SIZE + 0.3, s, -1, 0, 4, 0, 3, CELLUV[BRICK], WHITE); S.wall(s, -0.3, 0, 1, 4, 0, 3, CELLUV[BRICK], WHITE); }
@@ -744,7 +805,7 @@ function indian(canSit) { // 'woman' has no Sitting clip, so passengers use the 
 }
 
 // ---------- sound: everything is synthesised, no audio files ----------
-let actx, engine, engineGain, out, musicG, noiseBuf, musicOn = true, step = 0, nextT = 0;
+let actx, engine, engineGain, out, musicG, rainG, noiseBuf, musicOn = true, step = 0, nextT = 0;
 function initAudio() {
   actx = new AudioContext(); out = actx.createGain(); out.gain.value = 0.9;
   out.connect(actx.createDynamicsCompressor()).connect(actx.destination);
@@ -755,6 +816,8 @@ function initAudio() {
   noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const hum = actx.createBufferSource(), hf = actx.createBiquadFilter(), hg = actx.createGain(); // street hum
   hum.buffer = noiseBuf; hum.loop = true; hf.type = 'lowpass'; hf.frequency.value = 260; hg.gain.value = 0.05; hum.connect(hf).connect(hg).connect(out); hum.start();
+  const rn = actx.createBufferSource(), rf = actx.createBiquadFilter(); rainG = actx.createGain(); rn.buffer = noiseBuf; rn.loop = true; rf.type = 'highpass'; rf.frequency.value = 2500;
+  rainG.gain.value = 0; rn.connect(rf).connect(rainG).connect(out); rn.start();
   musicG = actx.createGain(); musicG.gain.value = 0.55; musicG.connect(out); nextT = actx.currentTime + 0.1;
   setInterval(music, 60);
 }
@@ -851,10 +914,44 @@ const pos = new THREE.Vector3(AVX, 0, AVZ);
 let heading = 0, speed = 0, steerV = 0, camYaw = 0, time = 60, cash = 0, rides = 0, ride = null, running = false, shake = 0, msgT = 0;
 let vdir = 0, alt = 0, vy = 0, airT = 0, grounded = true, lastClimb = 0, prevRamp = 0; // drift direction and jump physics
 let combo = 0, comboT = 0, bestCombo = 0, tips = 0, wheelT = 0, driftT = 0, smokeT = 0, baraatT = 0;
+// saved between runs: bank balance, unlocks, chosen scooter / outfit / mode
+const save = Object.assign({ bank: 0, own: ['classic', 'red'], bike: 'classic', fit: 'red', mode: 'timed', bestSprint: 0 }, JSON.parse(localStorage.getItem('motoRushSave') || '{}'));
+const persist = () => localStorage.setItem('motoRushSave', JSON.stringify(save));
+const BIKES = { classic: { name: 'CLASSIC', cost: 0, max: 1, acc: 1, steer: 1, color: 0xf4ead2 }, sport: { name: 'SPORT · FASTER', cost: 1500, max: 1.15, acc: 1.25, steer: 1, color: 0xc8372d },
+  drifter: { name: 'DRIFT KING · SHARPER TURNS', cost: 3000, max: 1.08, acc: 1.1, steer: 1.25, color: 0x2f5fa8 } };
+const FITS = { red: { name: 'RED KURTA', cost: 0, shirt: 0xc8372d, helmet: 0xffd21f }, blue: { name: 'BLUE KURTA', cost: 400, shirt: 0x2f5fa8, helmet: 0xf4ead2 },
+  green: { name: 'GREEN KURTA', cost: 400, shirt: 0x2f7d4f, helmet: 0xe2711d }, gold: { name: 'GOLD STAR', cost: 2500, shirt: 0xe6b422, helmet: 0x2a1a12 } };
+const MODES = { timed: 'TIMED RUN', sprint: '10 FARES RACE', free: 'FREE RIDE' };
+const look = {};
+let mode = 'timed', BK = BIKES.classic, elapsed = 0, rainAt = rand(20, 50), sayT = 0, splashT = 0, trainJumped = false;
+function applyLook() { const b = BIKES[save.bike], f = FITS[save.fit]; look.body?.color.set(b.color); look.shirt?.color.set(f.shirt); look.helmet?.color.set(f.helmet); }
+function drawMenu() {
+  const chip = (label, on, locked, click) => { const c = document.createElement('span'); c.className = 'chip' + (on ? ' on' : '') + (locked ? ' locked' : ''); c.textContent = label; c.onclick = () => { click(); persist(); applyLook(); drawMenu(); }; return c; };
+  $('modes').replaceChildren(...Object.entries(MODES).map(([k, n]) => chip(n, save.mode === k, false, () => save.mode = k)));
+  const item = (list, key) => ([k, o]) => { const owned = save.own.includes(k); return chip(owned ? o.name : `${o.name} ₹${o.cost}`, save[key] === k, !owned, () => { if (owned) save[key] = k; else if (save.bank >= o.cost) { save.bank -= o.cost; save.own.push(k); save[key] = k; } }); };
+  $('shop').replaceChildren(...Object.entries(BIKES).map(item(BIKES, 'bike')), ...Object.entries(FITS).map(item(FITS, 'fit')));
+  $('bank').textContent = `BANK ₹${save.bank} · EVERY RUN'S EARNINGS ARE BANKED FOR SCOOTERS AND OUTFITS`;
+}
+// three missions per run
+const MISSIONS = [['nearmiss', 3, '3 NEAR MISSES', 120], ['smash', 8, 'SMASH 8 THINGS', 100], ['bigair', 2, '2 BIG JUMPS', 120], ['drift', 4, '4 DRIFTS', 100], ['wheelie', 3, '3 WHEELIES', 100],
+  ['landmark', 1, 'A LANDMARK FARE', 150], ['train', 1, 'JUMP THE RAILWAY', 250], ['fast', 2, '2 SUPERFAST FARES', 200]];
+const goals = [...MISSIONS].sort(() => Math.random() - 0.5).slice(0, 3).map(([key, need, text, pay]) => ({ key, need, text, pay, n: 0, done: false }));
+function drawGoals() { $('goals').innerHTML = goals.map(g => g.done ? `<s>✔ ${g.text}</s>` : `☐ ${g.text} ${g.n}/${g.need} · ₹${g.pay}`).join('<br>'); }
+function count(key) {
+  for (const g of goals) if (!g.done && g.key === key && ++g.n >= g.need) { g.done = true; cash += g.pay; tips += g.pay; time += 5; flash(`MISSION DONE! +₹${g.pay}`); sfx.coin(); }
+  drawGoals();
+}
+// the passenger on the back seat has opinions
+const SAY = { bigair: ['WHEEEE!', 'ARE WE FLYING?!'], nearmiss: ['AAAH! CAREFUL!', 'TOO CLOSE, BHAIYA!'], drift: ['MY CHAI IS SPILLING!', 'WAH! FILMY STYLE!'], crash: ['AREY! SLOWLY!', 'OW! MY BACK!'],
+  late: ['JALDI! I AM LATE!', 'FASTER, BHAIYA!'], smash: ['YOU WILL PAY FOR THAT!', 'ARE YOU MAD?!'], trainjump: ['MUMMYYY!'], wheelie: ['HOLD ON TIGHT!'] };
+function say(kind) {
+  if (!ride || sayT > 0 || !SAY[kind]) return;
+  sayT = 2.5; $('say').textContent = '“' + pick(SAY[kind]) + '”'; $('say').style.display = 'block'; ride.who.position.y = 0.14;
+}
 // stunts pay a tip that grows with the combo; the combo dies if you go 4 s without one, or crash
 function stunt(name, base) {
   combo = Math.min(combo + 1, 9); comboT = 4; bestCombo = Math.max(bestCombo, combo);
-  const amt = base * combo; cash += amt; tips += amt; sfx.combo(combo);
+  const amt = base * combo, key = name.toLowerCase().replace(/ /g, ''); cash += amt; tips += amt; sfx.combo(combo); count(key); say(key);
   $('combo').textContent = `${name} +₹${amt} · ×${combo}`; $('combo').style.display = 'block';
 }
 const dropCombo = () => { combo = 0; comboT = 0; $('combo').style.display = 'none'; };
@@ -889,7 +986,7 @@ function spawnCar(type) {
   const lane = ((Math.random() * (N + 1)) | 0) * CELL + ROAD / 2 + dir * 4 * (alongX ? -1 : 1);
   scene.add(m);
   const s = type === 'bus' ? rand(7, 10) : rand(9, 16);
-  cars.push({ m, alongX, dir, lane, hx, hz, s, v: s, honk: 0, nm: 0, t: rand(0, SIZE) });
+  cars.push({ m, alongX, dir, lane, hx, hz, s, v: s, off: 0, honk: 0, nm: 0, t: rand(0, SIZE) });
 }
 function addAnimal(kind) {
   const [x, z] = kind === 'cat' ? spot() : roadSpot();
@@ -935,8 +1032,9 @@ function setupPlayer() {
   bike = new THREE.Group(); lean = new THREE.Group(); scene.add(bike);
   const tilt = new THREE.Group(); tilt.position.z = -0.55; bike.add(tilt); // pivot at the rear wheel so a boost pops a wheelie
   lean.position.z = 0.55; tilt.add(lean); bike.userData.tilt = tilt;
-  const sc = SkeletonUtils.clone(T.scooter); sc.traverse(o => { if (o.isMesh) o.castShadow = true; }); lean.add(sc);
+  const sc = SkeletonUtils.clone(T.scooter); sc.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.material.name === 'Material.001') o.material = look.body ||= o.material.clone(); }); lean.add(sc);
   rider = make('man', { Shirt: 0xc8372d, Skin: 0x8d5524, Pants: 0x2a4fd0, Hair: 0x111111, Socks: 0x222222 });
+  rider.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.name === 'Shirt') look.shirt = m; });
   rider.position.set(0, 0.32, 0); lean.add(rider); play(rider, /Sitting$/); sitStill(rider);
   rider.userData.mx.update(0); rider.updateMatrixWorld(true);
   // frozen clip: stop animating it and reset these bones ourselves each frame (a held mixer never re-applies unchanged values)
@@ -944,7 +1042,7 @@ function setupPlayer() {
   for (const n of POSE_BONES) { const b = RB[n] = rider.getObjectByName(n); b.userData.q = b.quaternion.clone(); b.userData.p = b.position.clone(); }
   // helmet, parented to the head bone so it follows every head turn
   const helmet = new THREE.Group();
-  helmet.add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat(0xffd21f)));
+  helmet.add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), look.helmet = mat(0xffd21f)));
   helmet.add(new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 6, -0.9, 1.8, 1.0, 0.75), new THREE.MeshToonMaterial({ color: 0x1b1330, gradientMap: GRAD, side: THREE.DoubleSide })));
   RB.Head.getWorldPosition(helmet.position); helmet.position.y += POSE.helmetY; helmet.position.z += POSE.helmetZ;
   RB.Head.attach(helmet);
@@ -960,7 +1058,7 @@ function setupPlayer() {
 
 // ---------- input ----------
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (running && e.code === 'KeyH') { horn(); honkScare(); } if (e.code === 'KeyM') musicOn = !musicOn; });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (running && e.code === 'KeyH') { horn(); honkScare(); } if (e.code === 'KeyM') musicOn = !musicOn; if (e.code === 'Escape' && running) endRun('RIDE OVER'); });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // a key released while the window is unfocused would otherwise stay stuck
 function flash(t) { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); msgT = 1.3; }
@@ -971,11 +1069,19 @@ function honkScare() {
   }
 }
 
+if (matchMedia('(pointer: coarse)').matches || location.search.includes('touch')) document.body.classList.add('touch');
+for (const b of document.querySelectorAll('#touch b')) {
+  const set = v => e => { e.preventDefault(); keys[b.dataset.k] = v; b.classList.toggle('down', v); if (v && b.dataset.k === 'KeyH' && running) { horn(); honkScare(); } };
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); set(true)(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, set(false));
+}
+
 // ---------- update ----------
 // street props break instead of stopping the scooter
-const smokeMat = mat(0xd9d2c4), GONE = new THREE.Matrix4().makeScale(0, 0, 0), bits = [], bitGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35), bitMat = [0x7a5536, 0xd9a441, 0xf4ead2, 0x5f9e42].map(c => mat(c));
+const smashed = [], splashMat = mat(0xbfd8e8), smokeMat = mat(0xd9d2c4), GONE = new THREE.Matrix4().makeScale(0, 0, 0), bits = [], bitGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35), bitMat = [0x7a5536, 0xd9a441, 0xf4ead2, 0x5f9e42].map(c => mat(c));
 function smash(w) {
   const it = w.prop, x = (w[0] + w[1]) / 2, z = (w[2] + w[3]) / 2; it.broken = true;
+  it.saved = (it.inst || []).map(([m, k]) => { const o = new THREE.Matrix4(); m.getMatrixAt(k, o); return o; }); it.wall = [w, w[0], w[1]]; it.back = 30; it.px = x; it.pz = z; smashed.push(it); it.toggle?.(true);
   for (const [m, k] of it.inst || []) { m.setMatrixAt(k, GONE); m.instanceMatrix.needsUpdate = true; }
   w[0] = w[1] = 1e9; // the wall is gone for the player, animals and camera alike
   for (let k = 0; k < 7; k++) {
@@ -987,15 +1093,15 @@ function smash(w) {
 function update(dt, now) {
   const up = keys.KeyW || keys.ArrowUp, down = keys.KeyS || keys.ArrowDown;
   const steerIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const boost = boosting = !!(keys.ShiftLeft || keys.ShiftRight), max = boost ? 58 : 40;
-  if (up) speed += (boost ? 45 : 28) * dt;
+  const boost = boosting = !!(keys.ShiftLeft || keys.ShiftRight), max = (boost ? 58 : 40) * BK.max;
+  if (up) speed += (boost ? 45 : 28) * BK.acc * dt;
   else if (down) speed -= (speed > 0 ? 55 : 18) * dt;
   else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 10 * dt);
   if (speed > max) speed = Math.max(max, speed - 35 * dt);
   speed = Math.max(speed, -10);
   // smooth steering: input eases in/out, tighter turns at low speed, still nimble at top speed
   steerV += (steerIn - steerV) * Math.min(1, dt * 9);
-  const grip = Math.min(1, Math.abs(speed) / 4), rate = 2.9 - 1.1 * Math.min(1, Math.abs(speed) / 40);
+  const grip = Math.min(1, Math.abs(speed) / 4), rate = (2.9 - 1.1 * Math.min(1, Math.abs(speed) / 40)) * BK.steer;
   // handbrake drift: the scooter turns faster than its direction of travel, so the tail slides out
   const drift = !!keys.Space && Math.abs(speed) > 10 && grounded;
   heading += steerV * rate * (drift ? 1.7 : 1) * grip * Math.sign(speed || 1) * dt;
@@ -1009,7 +1115,20 @@ function update(dt, now) {
   pos.z += Math.cos(vdir) * speed * dt;
   if (wheelie > 0.6) { if ((wheelT += dt) > 1) { wheelT = 0; stunt('WHEELIE', 3); } } else wheelT = 0;
   if (comboT > 0 && (comboT -= dt) <= 0) dropCombo();
-  baraatT -= dt;
+  baraatT -= dt; elapsed += dt;
+  if (sayT > 0 && (sayT -= dt) <= 0) $('say').style.display = 'none';
+  // weather: a shower rolls in now and then
+  rainK += ((elapsed > rainAt && elapsed < rainAt + 45 ? 1 : 0) - rainK) * Math.min(1, dt * 0.5);
+  if (elapsed > rainAt + 60) rainAt = elapsed + rand(40, 90);
+  if (rainK > 0.5 && grounded && Math.abs(speed) > 15 && (splashT -= dt) <= 0) { splashT = 0.07; const b = add(new THREE.Mesh(bitGeo, splashMat), pos.x - Math.sin(heading) * 0.8 + rand(-0.4, 0.4), alt + 0.15, pos.z - Math.cos(heading) * 0.8); b.scale.setScalar(0.5); b.v = new THREE.Vector3(rand(-2, 2), rand(2, 4), rand(-2, 2)); b.life = 0.4; bits.push(b); }
+  // smashed props are put back after a while, once you are out of sight
+  for (let k = smashed.length - 1; k >= 0; k--) {
+    const it = smashed[k];
+    if ((it.back -= dt) > 0 || Math.hypot(it.px - pos.x, it.pz - pos.z) < 60) continue;
+    it.inst?.forEach(([m, q], i) => { m.setMatrixAt(q, it.saved[i]); m.instanceMatrix.needsUpdate = true; });
+    if (it.inst) { it.wall[0][0] = it.wall[1]; it.wall[0][1] = it.wall[2]; it.broken = false; it.toggle?.(false); }
+    smashed.splice(k, 1);
+  }
   wheelie += ((boost && up && speed > 6 && speed < 46 ? 1 : 0) - wheelie) * Math.min(1, dt * 6);
 
   // walls: slide along them, lose only the speed that went into the wall
@@ -1018,7 +1137,7 @@ function update(dt, now) {
     const ax = pushOut(pos, ...w);
     if (ax) { // glance off: steer the scooter along the wall and keep rolling
       const along = ax === 'x' ? (Math.cos(heading) >= 0 ? 0 : Math.PI) : (Math.sin(heading) >= 0 ? Math.PI / 2 : -Math.PI / 2), off = angDiff(along, heading);
-      if (Math.abs(off) > 1 && Math.abs(speed) > 30 && msgT <= 0) { shake = 0.2; flash('CRASH!'); sfx.crash(); dropCombo(); }
+      if (Math.abs(off) > 1 && Math.abs(speed) > 30 && msgT <= 0) { shake = 0.2; flash('CRASH!'); sfx.crash(); dropCombo(); say('crash'); }
       heading += off * Math.min(1, dt * 10); speed *= 1 - Math.min(1, Math.abs(off)) * Math.min(1, dt * 3);
     }
   }
@@ -1030,7 +1149,9 @@ function update(dt, now) {
   for (const c of cars) {
     // brake for the scooter (and honk at it), for a vehicle ahead in the same lane, and give way to cross traffic
     const ahead = ((c.alongX ? pos.x : pos.z) - c.t) * c.dir;
-    let stop = alt < 1 && ahead > 0 && ahead < c.hz + 9 && Math.abs((c.alongX ? pos.z : pos.x) - c.lane) < c.hx + 1.2;
+    const pl = c.alongX ? pos.z : pos.x, threat = alt < 1 && ahead > 0 && ahead < c.hz + 16 && Math.abs(pl - c.lane) < c.hx + 2.8;
+    c.off += ((threat ? (pl > c.lane ? -2.2 : 2.2) : 0) - c.off) * Math.min(1, dt * 3); // swerve around the scooter
+    let stop = threat && ahead < c.hz + 8 && Math.abs(pl - c.lane - c.off) < c.hx + 1.3;
     if (stop && c.honk <= 0) { c.honk = 3; sfx.honk(); }
     if (!stop) for (const o of cars) {
       if (o === c) continue;
@@ -1042,18 +1163,27 @@ function update(dt, now) {
     // traffic on the cross roads waits at a closed level crossing
     const gate = !c.alongX && gates.find(g => g.cx === Math.floor(c.lane / CELL) * CELL + ROAD / 2);
     if (!(gate && gate.open < 0.6 && Math.abs(nt - TRACK_Z) < 12 && Math.abs(c.t - TRACK_Z) >= 11.5)) c.t = nt;
-    if (c.alongX) c.m.position.set(c.t, 0, c.lane); else c.m.position.set(c.lane, 0, c.t);
+    if (c.alongX) c.m.position.set(c.t, 0, c.lane + c.off); else c.m.position.set(c.lane + c.off, 0, c.t);
     c.m.rotation.y = c.alongX ? (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (c.dir > 0 ? 0 : Math.PI);
     const hx = c.alongX ? c.hz : c.hx, hz = c.alongX ? c.hx : c.hz, p = c.m.position;
     if (alt > 1.8) continue; // jumped clean over it
     const zone = Math.abs(pos.x - p.x) < hx + R + 1.6 && Math.abs(pos.z - p.z) < hz + R + 1.6;
-    if (pushOut(pos, p.x - hx, p.x + hx, p.z - hz, p.z + hz)) { if (Math.abs(speed) > 15) { shake = 0.4; flash('BEEP BEEP!'); sfx.crash(); dropCombo(); } speed *= 0.75; c.nm = -1; }
+    if (pushOut(pos, p.x - hx, p.x + hx, p.z - hz, p.z + hz)) { if (Math.abs(speed) > 15) { shake = 0.4; flash('BEEP BEEP!'); sfx.crash(); dropCombo(); say('crash'); } speed *= 0.75; c.nm = -1; }
     else if (zone && Math.abs(speed) > 18 && c.nm === 0) c.nm = 1;
     if (!zone) { if (c.nm === 1) stunt('NEAR MISS', 5); c.nm = 0; }
   }
-  // train, level-crossing gates and the train horn
-  train.x += train.v * dt;
-  if (train.x - train.len > SIZE + 60) { train.x = -60 - rand(100, 400); train.honked = false; }
+  carGlow.visible = headMat.opacity > 0.02;
+  if (carGlow.visible) {
+    cars.forEach((c, k) => { const p = c.m.position, f = c.dir * (c.hz + 4); dummy.position.set(p.x + (c.alongX ? f : 0), 0.09, p.z + (c.alongX ? 0 : f)); dummy.scale.set(c.alongX ? 4 : 2, 1, c.alongX ? 2 : 4); dummy.updateMatrix(); carGlow.setMatrixAt(k, dummy.matrix); });
+    carGlow.count = Math.min(cars.length, 48); carGlow.instanceMatrix.needsUpdate = true;
+  }
+  // train (it waits at the station), level-crossing gates and the train horn
+  const tmid = train.x - train.len / 2, SX = ROAD + STATION_I * CELL + BLOCK / 2;
+  if (train.state === 0 && tmid > SX - 17) { train.state = 1; train.wait = 8; }
+  if (train.state === 1 && (train.wait -= dt) <= 0) train.state = 2;
+  train.cur += ((train.state === 1 ? 0 : train.v) - train.cur) * Math.min(1, dt * 1.5);
+  train.x += train.cur * dt;
+  if (train.x - train.len > SIZE + 60) { train.x = -60 - rand(100, 400); train.honked = false; train.state = 0; }
   train.g.position.x = train.x;
   if (!train.honked && train.x > pos.x - 150 && train.x < pos.x && Math.abs(pos.z - train.z) < 90) { trainHorn(); train.honked = true; }
   if (alt < 3.5 && pushOut(pos, train.x - train.len, train.x, train.z - 1.6, train.z + 1.6)) { if (Math.abs(speed) > 5 || msgT <= 0) { shake = 0.6; flash('TRAIN!!'); } speed *= 0.1; }
@@ -1075,7 +1205,7 @@ function update(dt, now) {
       if (v > 4) play(a.o, /Gallop$/); else if (v > 0) play(a.o, /Walk$/); else play(a.o, a.kind === 'cow' ? /Eating$/ : /Idle_2$/, /Idle$/);
     }
     const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = a.r + 0.7;
-    if (d < min && d > 0) {
+    if (alt < 1.5 && d < min && d > 0) {
       pos.x = o.x + dx / d * min; pos.z = o.z + dz / d * min;
       if (Math.abs(speed) > 8) { shake = 0.3; flash({ cow: 'MOOO!', dog: 'WOOF!', cat: 'MEOW!' }[a.kind]); if (a.kind !== 'cat') { a.flee = 2; a.h = Math.atan2(-dx, -dz); } }
       speed *= 0.7;
@@ -1090,15 +1220,18 @@ function update(dt, now) {
     }
     if (w.baraat && baraatT <= 0 && Math.hypot(pos.x - o.x, pos.z - o.z) < 14) { baraatT = 25; flash('BARAAT! WEDDING PARTY!'); sfx.dhol(); }
     const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz);
-    if (d < 1.2 && d > 0) { pos.x = o.x + dx / d * 1.2; pos.z = o.z + dz / d * 1.2; if (Math.abs(speed) > 8) flash('SORRY JI!'); speed *= 0.8; }
+    if (alt < 1.5 && d < 1.2 && d > 0) { pos.x = o.x + dx / d * 1.2; pos.z = o.z + dz / d * 1.2; if (Math.abs(speed) > 8) flash('SORRY JI!'); speed *= 0.8; }
   }
   pos.x = clamp(pos.x, R, SIZE - R); pos.z = clamp(pos.z, R, SIZE + BEACH);
 
   const onPave = v => { const m = (v - ROAD) % CELL; return v > ROAD && m < BLOCK; };
   const railRow = Math.floor((pos.z - ROAD) / CELL) === RAIL_J;
   // jumps: ride up a ramp and the scooter keeps its climb rate when the ground falls away
-  const rh = rampH(pos.x, pos.z), gh = rh + (onPave(pos.x) && onPave(pos.z) && !railRow && pos.z < SIZE ? 0.3 : 0), climb = (rh - prevRamp) / dt; prevRamp = rh;
-  if (grounded) { if (lastClimb > 3 && lastClimb < 20 && climb < lastClimb - 2) { grounded = false; vy = Math.min(lastClimb, 14); airT = 0; } else alt = gh; }
+  const dk = deckH(pos.x, pos.z), onDeck = dk >= 0 && (dk < 1.2 || alt > dk - 0.9); // on the bridge, or passing under it
+  const rh = onDeck ? dk : rampH(pos.x, pos.z), gh = rh + (!onDeck && onPave(pos.x) && onPave(pos.z) && !railRow && pos.z < SIZE ? 0.3 : 0), climb = (rh - prevRamp) / dt; prevRamp = rh;
+  if (!grounded && alt > 1 && Math.abs(pos.z - TRACK_Z) < 3 && !trainJumped) { trainJumped = true; stunt('TRAIN JUMP', 20); }
+  if (grounded) trainJumped = false;
+  if (grounded) { if (lastClimb > 3 && lastClimb < 20 && climb < lastClimb - 2) { grounded = false; vy = Math.min(lastClimb, 14); airT = 0; } else if (alt > gh + 0.6) { grounded = false; vy = 0; airT = 0; } else alt = gh; }
   if (!grounded) {
     vy -= 24 * dt; alt += vy * dt; airT += dt;
     if (alt <= gh) { alt = gh; grounded = true; if (airT > 0.45) { stunt('BIG AIR', Math.round(airT * 8)); shake = 0.15; sfx.land(); } }
@@ -1120,17 +1253,18 @@ function update(dt, now) {
       const p = waiting.splice(k, 1)[0]; p.ring.removeFromParent(); spawnPassenger();
       p.g.position.set(0, 0, 0); p.g.rotation.y = 0; pillionSlot.add(p.g); play(p.g, /Sitting$/, /Idle$/); sitStill(p.g);
       const d = p.d, dist = p.dist, limit = Math.round(dist / 14 + 7);
-      ride = { x: d[0], z: d[1], dist, limit, left: limit, who: p.g, rush: p.rush };
+      ride = { x: d[0], z: d[1], dist, limit, left: limit, who: p.g, rush: p.rush, name: p.name };
       beacon.position.set(d[0], 40, d[1]); beacon.visible = true;
       flash(p.name ? `TO ${p.name}!` : p.rush ? 'JALDI! HURRY!' : 'CHALO! GO GO!'); sfx.pickup();
     }
   }
   if (ride) {
-    ride.left -= dt;
+    ride.left -= dt; ride.who.position.y *= Math.max(0, 1 - dt * 6);
+    if (ride.left < ride.limit * 0.25 && !ride.nag) { ride.nag = true; say('late'); }
     if (ride.left <= 0) { dispose(ride.who); ride = null; beacon.visible = false; flash('TOO SLOW!'); dropCombo(); }
     else if (slow && Math.hypot(ride.x - pos.x, ride.z - pos.z) < 5) {
       const fast = ride.left > ride.limit * 0.4, pay = Math.round((ride.dist / 3 + ride.left * 5) * (ride.rush ? 1.6 : 1));
-      cash += pay; rides++; sfx.coin(); waveT = 1.6; time += fast ? 12 : 6;
+      cash += pay; rides++; sfx.coin(); if (ride.name) count('landmark'); if (fast) count('fast'); waveT = 1.6; time += fast ? 12 : 6;
       flash(fast ? `SUPERFAST! +₹${pay}` : `+₹${pay}`);
       dispose(ride.who); ride = null; beacon.visible = false;
     }
@@ -1141,15 +1275,19 @@ function update(dt, now) {
   cone.material.color.set(ride ? 0x2bd66a : 0xffd21f);
 
   tod = (tod + dt / 150) % 1;
-  time -= dt;
-  if (time <= 0) {
-    time = 0; running = false; if (out) out.gain.value = 0;
-    $('overlay').style.display = 'flex';
-    const rank = [[2000, 'ROAD LEGEND'], [1200, 'CITY SHER'], [700, 'AUTO RAJA'], [300, 'GULLY RIDER'], [0, 'LEARNER']].find(r => cash >= r[0])[1];
-    const old = +localStorage.getItem('motoRushBest') || 0; if (cash > old) localStorage.setItem('motoRushBest', cash);
-    $('overlay').innerHTML = `<h1>TIME UP!</h1><p>RANK: ${rank}</p><p>₹${cash} · ${rides} RIDES ₹${cash - tips} + TIPS ₹${tips} · BEST COMBO ×${bestCombo}</p><p>${cash > old ? 'NEW BEST!' : 'BEST: ₹' + old}</p><button id="again">RIDE AGAIN</button>`;
-    $('again').onclick = () => location.reload();
-  }
+  if (mode === 'timed') { time -= dt; if (time <= 0) { time = 0; endRun('TIME UP!'); } }
+  else if (mode === 'sprint' && rides >= 10) endRun('10 FARES DONE!');
+}
+function endRun(title) {
+  running = false; if (out) out.gain.value = 0; document.body.classList.remove('playing');
+  const rank = [[2000, 'ROAD LEGEND'], [1200, 'CITY SHER'], [700, 'AUTO RAJA'], [300, 'GULLY RIDER'], [0, 'LEARNER']].find(r => cash >= r[0])[1];
+  const old = +localStorage.getItem('motoRushBest') || 0; if (cash > old) localStorage.setItem('motoRushBest', cash);
+  let extra = cash > old ? 'NEW BEST EARNINGS!' : 'BEST EARNINGS: ₹' + old;
+  if (mode === 'sprint' && rides >= 10) { const b = save.bestSprint; if (!b || elapsed < b) save.bestSprint = +elapsed.toFixed(1); extra = `10 FARES IN ${elapsed.toFixed(1)}S · ` + (!b || elapsed < b ? 'NEW BEST TIME!' : `BEST ${b}S`); }
+  save.bank += cash; persist();
+  $('overlay').style.display = 'flex';
+  $('overlay').innerHTML = `<h1>${title}</h1><p>RANK: ${rank}</p><p>₹${cash} · ${rides} RIDES ₹${cash - tips} + TIPS ₹${tips} · BEST COMBO ×${bestCombo} · MISSIONS ${goals.filter(g => g.done).length}/3</p><p>${extra}</p><p>BANK ₹${save.bank}</p><button id="again">RIDE AGAIN</button>`;
+  $('again').onclick = () => location.reload();
 }
 
 // ---------- render ----------
@@ -1163,6 +1301,7 @@ function drawMap(now) {
     mapBg = document.createElement('canvas'); mapBg.width = 168; mapBg.height = 178; const b = mapBg.getContext('2d');
     b.fillStyle = '#6a655f'; b.fillRect(0, 0, 168, 178); b.fillStyle = '#e6d2a0'; b.fillRect(0, SIZE * MS, 168, BEACH * MS); b.fillStyle = '#1f6f86'; b.fillRect(0, (SIZE + BEACH) * MS, 168, 20);
     for (const B of blocks) { b.fillStyle = MAPCOL[B.kind]; b.fillRect(B.x0 * MS, B.z0 * MS, BLOCK * MS, BLOCK * MS); }
+    b.fillStyle = '#b9b2a6'; b.fillRect(FLY.x * MS - 1.5, FLY.z0 * MS, 3, (FLY.z1 - FLY.z0) * MS);
     b.fillStyle = '#e2711d'; for (const r of ramps) b.fillRect(r.x * MS - 1.5, r.z * MS - 1.5, 3, 3);
   }
   mg.drawImage(mapBg, 0, 0);
@@ -1192,8 +1331,10 @@ function render(dt, now) {
   camera.lookAt(pos.x + Math.sin(heading) * 4, 1.4 + alt * 0.8, pos.z + Math.cos(heading) * 4);
   camera.fov = 66 + Math.min(Math.abs(speed), 58) * 0.18; camera.updateProjectionMatrix();
 
-  put('time', Math.ceil(time)); put('cash', '₹' + cash); put('rides', 'RIDES ' + rides); put('kmh', Math.round(Math.abs(speed) * 3));
-  if (hud.low !== (time < 10)) $('clock').classList.toggle('low', hud.low = time < 10);
+  put('time', mode === 'timed' ? Math.ceil(time) : mode === 'free' ? '∞' : Math.floor(elapsed));
+  rain.visible = rainK > 0.01; rainMat.uniforms.k.value = rainK; rainMat.uniforms.cam.value.copy(camera.position); if (rainG) rainG.gain.value = rainK * 0.1;
+  put('cash', '₹' + cash); put('rides', 'RIDES ' + rides); put('kmh', Math.round(Math.abs(speed) * 3));
+  if (hud.low !== (mode === 'timed' && time < 10)) $('clock').classList.toggle('low', hud.low = mode === 'timed' && time < 10);
   if (hud.fare !== !!ride) $('fare').style.display = (hud.fare = !!ride) ? 'block' : 'none';
   if (ride) {
     const f = ride.left / ride.limit;
@@ -1231,11 +1372,11 @@ CITY = new THREE.MeshToonMaterial({ map: drawAtlas(), vertexColors: true, gradie
 layoutCity(); buildStatic(); bar(0.3);
 let essential = 0;
 await Promise.all(['scooter', 'man'].map(n => load(n).then(() => bar(0.3 + ++essential * 0.35))));
-setupPlayer(); instancedModel('scooter', parked);
+setupPlayer(); instancedModel('scooter', parked); applyLook(); drawMenu(); drawGoals();
 times(12, () => spawnCar('auto')); times(10, addWalker); times(6, spawnPassenger);
-for (const B of blocks) if (Math.max(Math.abs(B.i - 4), Math.abs(B.j - 5)) <= 1) buildChunk(B);
+for (const B of blocks) if (Math.max(Math.abs(B.i - 4), Math.abs(B.j - 5)) <= 2) buildChunk(B);
 $('go').disabled = false; $('go').textContent = 'RIDE!';
-$('go').onclick = () => { $('overlay').style.display = 'none'; running = true; initAudio(); };
+$('go').onclick = () => { $('overlay').style.display = 'none'; mode = save.mode; BK = BIKES[save.bike]; document.body.classList.add('playing'); running = true; initAudio(); };
 
 const LATER = [['taxi', () => times(9, () => spawnCar('car'))], ['woman2', () => { times(6, addWalker); streetLife(); }], ['cow', () => times(16, () => addAnimal('cow'))],
   ['dog', () => times(14, () => addAnimal('dog'))], ['bus', () => times(3, () => spawnCar('bus'))], ['cat', () => times(12, () => addAnimal('cat'))],
@@ -1259,7 +1400,7 @@ renderer.setAnimationLoop(now => {
   render(dtS, now / 1000);
 });
 window.__game = { get speed() { return speed; }, get time() { return time; }, get ride() { return ride; }, get cash() { return cash; }, waiting, animals, cars, blocks, pos, scene, camera, renderer,
-  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, get alt() { return alt; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
+  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, get alt() { return alt; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set rain(v) { rainAt = v ? elapsed : 1e9; }, get rainK() { return rainK; }, goals, save, smashed, FLY, get elapsed() { return elapsed; }, get rides() { return rides; }, set rides(v) { rides = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
 </script>
 </body>
 </html>
