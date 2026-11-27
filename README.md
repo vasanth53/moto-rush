@@ -4,7 +4,7 @@ Arcade scooter-taxi game set in an Indian city. Runs in the browser (Three.js), 
 
 Play: https://vasanth53.github.io/moto-rush/
 
-Controls: W/↑ go, S/↓ brake, A D/← → steer, Shift boost, Space drift, H horn, M music, Esc end ride. On phones there are on-screen buttons.
+Controls: W/↑ go, S/↓ brake, A D/← → steer, Shift boost, N nitro, Space drift, H horn, M music, Esc end ride. On phones there are on-screen buttons.
 
 Everything the game needs is in this repo, so it also runs from any static file server: `python3 -m http.server`.
 
