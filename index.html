@@ -183,6 +183,9 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), new THREE.Shad
       col += vec3(1.0, 0.72, 0.35) * (pow(s, 6.0) * 0.35 + pow(s, 60.0) * 0.6) * day;
       col += (1.0 - day) * smoothstep(0.05, 0.3, d.y) * step(0.9975, fract(sin(dot(floor(d * 180.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453)); // stars
       col = mix(col, mix(vec3(0.85, 0.9, 1.0), vec3(1.0, 0.93, 0.72), day), smoothstep(0.9975, 0.9985, s)); // sun by day, moon by night
+      float ang = atan(d.x, d.z), bk = floor(ang * 46.0), tall = fract(sin(bk * 12.9898) * 43758.5453), wide = step(0.3, fract(sin(bk * 7.31) * 917.3));
+      float sil = step(d.y, 0.012 + 0.06 * tall * wide) * step(-0.01, d.y) * smoothstep(0.35, 0.05, d.z);
+      col = mix(col, mix(horizon, zenith, 0.3) * 0.8, sil * 0.6);
       gl_FragColor = vec4(col, 1.0);
     }` }));
 scene.add(sky);
@@ -268,6 +271,11 @@ function drawAtlas() {
     rect(26, 22, 76, 80, GLASS); g.save(); g.beginPath(); g.rect(26, 22, 76, 80); g.clip();
     g.lineWidth = 5; g.strokeStyle = '#f4ead2'; for (let k = -80; k < 160; k += 14) { g.beginPath(); g.moveTo(k, 22); g.lineTo(k + 80, 102); g.moveTo(k + 80, 22); g.lineTo(k, 102); g.stroke(); }
     g.restore(); g.lineWidth = 5; g.strokeStyle = INK; g.strokeRect(26, 22, 76, 80); sill();
+  });
+  cell(13, () => { // pavement pavers
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const v = 222 + ((r * 5 + c * 3) % 4) * 9; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(c * 32 + (r % 2) * 16 - 16, r * 32, 32, 32); g.fillRect(c * 32 + (r % 2) * 16 + 112, r * 32, 32, 32); }
+    g.strokeStyle = '#00000038'; g.lineWidth = 2; for (let r = 0; r <= 4; r++) { g.beginPath(); g.moveTo(0, r * 32); g.lineTo(128, r * 32); g.stroke(); for (let c = -1; c <= 4; c++) { const x = c * 32 + (r % 2) * 16; g.beginPath(); g.moveTo(x, r * 32); g.lineTo(x, r * 32 + 32); g.stroke(); } }
   });
   cell(BLANK, () => {});
   cell(STRIPE, () => { g.fillStyle = '#c8372d'; for (let x = -128; x < 128; x += 64) { g.beginPath(); g.moveTo(x, 128); g.lineTo(x + 96, 0); g.lineTo(x + 128, 0); g.lineTo(x + 32, 128); g.fill(); } });
@@ -377,7 +385,7 @@ function kindOf(i, j) {
   if (j < RAIL_J) return i < 4 ? 'bazaar' : 'homes';
   return i >= 2 && i <= 5 && j <= 5 ? 'downtown' : 'homes';
 }
-const blocks = [], awnings = [], acs = [], trees = [], palmSpots = [], stallSpots = [], parked = [], medians = [];
+const blocks = [], awnings = [], acs = [], trees = [], palmSpots = [], stallSpots = [], parked = [], medians = [], goods = [];
 function layoutCity() {
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x0 = ROAD + i * CELL, z0 = ROAD + j * CELL, x1 = x0 + BLOCK, z1 = z0 + BLOCK, cx = x0 + BLOCK / 2, cz = z0 + BLOCK / 2, kind = kindOf(i, j), st = STYLE[kind];
@@ -407,6 +415,9 @@ function layoutCity() {
       for (const [nx, nz] of sides) {
         const yaw = Math.atan2(nx, nz), fx = bx + nx * hw, fz = bz + nz * hw;
         awnings.push({ x: fx + nx * 0.9, z: fz + nz * 0.9, yaw, w: 2 * hw - 2, color: pick(AWN) });
+        if (kind !== 'downtown' || Math.random() < 0.4) for (let q = 0, l = rand(-hw + 1.5, hw - 3); q < 3; q++, l += rand(0.75, 1)) { // crates, sacks and pots stacked by the shop door
+          const sz = rand(0.5, 0.8); goods.push({ x: fx + nx * 0.55 + nz * l, z: fz + nz * 0.55 + nx * l, s: sz, yaw: rand(0, 1.5), color: pick([0x9a6a3a, 0xc9a66b, 0x3f6f9f, 0xb3472f, 0xd9c39a, 0x4f8f5f]) });
+        }
         for (let f = 2; f < floors; f++) if (Math.random() < 0.3) { const l = rand(-hw + 2, hw - 2); acs.push({ x: fx + nx * 0.3 + nz * l, z: fz + nz * 0.3 + nx * l, y: f * FH + 0.6, yaw }); }
       }
       if (gap >= 4) addWall(bx - hw, bx + hw, bz - hw, bz + hw);
@@ -458,7 +469,7 @@ function buildChunk(B) {
       for (let x = -13; x <= 13; x += 6.5) G.box(cx + x, 2.5, z0 + 14.8, 0.3, 4, 0.3, DARK);
     }
   } else {
-    G.top(x0, x1, z0, z1, 0.3, blank, PAVE);
+    for (let a = 0; a < BLOCK; a += 4) for (let c = 0; c < BLOCK; c += 4) G.top(x0 + a, x0 + a + 4, z0 + c, z0 + c + 4, 0.3, CELLUV[13], PAVE);
     for (let s = 0; s < BLOCK; s += 2) { // painted kerb
       const col = KERB[(s / 2) % 2];
       G.wall(x0 + s + 1, z1, 0, 1, 2, 0, 0.3, blank, col); G.wall(x0 + s + 1, z0, 0, -1, 2, 0, 0.3, blank, col);
@@ -489,12 +500,20 @@ function buildChunk(B) {
     billboard(G, cx, z0 + 4.6, 0, 1, 0.75, 'CRICKET LIVE');
   }
   for (const b of B.b) {
-    const h = b.floors * FH, tint = C(b.col), bays = 4, bw = 2 * b.hw / bays, main = b.glass ? 10 : pick([0, 1, 2]);
+    const h = b.floors * FH, tint = C(b.col), bays = 4, bw = 2 * b.hw / bays, main = b.glass ? 10 : pick([0, 1, 2]), W = 2 * b.hw;
+    const shade = f => tint.clone().multiplyScalar(0.8 + 0.24 * f / Math.max(1, b.floors - 1)); // lower floors sit in the street's shade
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let f = 0; f < b.floors; f++) for (let q = 0; q < bays; q++) {
       const off = (q + 0.5) * bw - b.hw, cellK = f === 0 ? pick(b.glass ? [5, 6, 10, 10] : [4, 4, 5, 5, 6]) : b.glass ? 10 : Math.random() < 0.6 ? main : pick([0, 1, 2, 3, 3, 12]);
-      G.wall(b.x + nx * b.hw + nz * off, b.z + nz * b.hw - nx * off, nx, nz, bw, f * FH, (f + 1) * FH, CELLUV[cellK], tint);
+      G.wall(b.x + nx * b.hw + nz * off, b.z + nz * b.hw - nx * off, nx, nz, bw, f * FH, (f + 1) * FH, CELLUV[cellK], shade(f));
     }
     G.box(b.x, h + 0.25, b.z, 2 * b.hw + 0.7, 0.5, 2 * b.hw + 0.7, tint.clone().multiplyScalar(0.72)); // chunky cornice
+    const dark = tint.clone().multiplyScalar(0.55), grime = PAVE.clone().multiplyScalar(0.72);
+    G.box(b.x, 0.5, b.z, W + 0.3, 0.45, W + 0.3, dark); // plinth
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // grime band where wall meets pavement, and a roof parapet
+      G.top(b.x + sx * (b.hw + 0.55) - (sx ? 0.4 : b.hw), b.x + sx * (b.hw + 0.55) + (sx ? 0.4 : b.hw), b.z + sz * (b.hw + 0.55) - (sz ? 0.4 : b.hw), b.z + sz * (b.hw + 0.55) + (sz ? 0.4 : b.hw), 0.31, blank, grime);
+      G.box(b.x + sx * (b.hw + 0.2), h + 0.85, b.z + sz * (b.hw + 0.2), sx ? 0.25 : W + 0.65, 0.7, sz ? 0.25 : W + 0.65, shade(b.floors));
+    }
+    if (!b.glass) { const rx = b.x + b.hw - 2.4, rz = b.z + b.hw - 2.2; G.box(rx, h + 1.6, rz, 2.6, 2.2, 2.4, shade(b.floors - 1)); G.wall(rx - 1.31, rz, -1, 0, 1.6, h + 0.5, h + 2.5, CELLUV[6], WHITE); G.box(rx, h + 2.8, rz, 3, 0.2, 2.8, dark); } // stair head with a door
     if (b.glass && b.floors > 9) { G.box(b.x, h + 1.8, b.z, b.hw, 2.6, b.hw, tint.clone().multiplyScalar(0.85)); G.box(b.x, h + 5.1, b.z, 0.2, 4, 0.2, DARK); G.box(b.x, h + 7.2, b.z, 0.4, 0.4, 0.4, RUST); } // tower crown and mast
     else if (b.tank) G.add(tankGeo, M4(b.tank[0], h + 1.3, b.tank[1]), pick([DARK, C(0x3f6f9f)]));
     if (b.chhatri) { // rooftop chhatri: a small domed pavilion on four posts
@@ -508,6 +527,12 @@ function buildChunk(B) {
       G.wall(fx + nx * 0.32, fz + nz * 0.32, nx, nz, 8.2, 2.7, 4.7, SIGNUV[b.sign], WHITE);
     }
     if (b.ad) billboard(G, b.x + b.ad.n[0] * (b.hw - 1), b.z + b.ad.n[1] * (b.hw - 1), b.ad.n[0], b.ad.n[1], h + 0.9, b.ad.name);
+  }
+  if (B.b.length && STYLE[kind].gap >= 4) for (const [ax, o] of [[0, -11], [0, 9], [1, -10], [1, 12]]) { // laundry lines strung across the alleys
+    const y = rand(4.6, 6.2), lx = ax ? cx + o : cx, lz = ax ? cz : cz + o;
+    G.box(lx, y + 0.5, lz, ax ? 0.05 : 4.2, 0.05, ax ? 4.2 : 0.05, DARK);
+    for (let q = -2; q <= 2; q++) if (Math.random() < 0.8) { const col = C(pick([0xb3472f, 0xe6b422, 0x3f6f9f, 0xf4ead2, 0xd98c8c, 0x4f8f5f, 0xe2711d])), t = q * 0.8, hgt = rand(0.6, 1.1);
+      for (const sgn of [1, -1]) G.wall(lx + (ax ? sgn * 0.02 : t), lz + (ax ? t : sgn * 0.02), ax ? sgn : 0, ax ? 0 : sgn, 0.6, y + 0.5 - hgt, y + 0.5, blank, col); }
   }
   B.mesh = G.mesh(); scene.add(B.mesh);
 }
@@ -575,10 +600,24 @@ function sway(material, amount) {
   };
   return material;
 }
+function roadTex() { // tiling asphalt: grain, repair patches, cracks, oil stains and a manhole
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#ececec'; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 6000; k++) { const v = (195 + Math.random() * 60) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+  for (let k = 0; k < 7; k++) { const w = rand(40, 130), h = rand(30, 100); g.fillStyle = `rgba(0,0,0,${rand(0.05, 0.14)})`; g.fillRect(rand(4, 508 - w), rand(4, 508 - h), w, h); }
+  g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1.5;
+  for (let k = 0; k < 7; k++) { let x = rand(40, 470), y = rand(40, 470); g.beginPath(); g.moveTo(x, y); for (let q = 0; q < 6; q++) { x += rand(-28, 28); y += rand(-28, 28); g.lineTo(x, y); } g.stroke(); }
+  for (let k = 0; k < 4; k++) { const x = rand(60, 450), y = rand(60, 450), r = rand(14, 34), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  g.fillStyle = '#a8a8a8'; g.beginPath(); g.arc(380, 130, 13, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke(); g.lineWidth = 1.5; for (const o of [-5, 0, 5]) { g.beginPath(); g.moveTo(370, 130 + o); g.lineTo(390, 130 + o); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(SIZE / 20, SIZE / 20); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function buildStatic() {
   add(new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), mat(0xc9b083)), SIZE / 2, -0.06, SIZE / 2).receiveShadow = true;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), roadMat); road.receiveShadow = true; add(road, SIZE / 2, 0, SIZE / 2);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), roadMat); road.receiveShadow = true; add(road, SIZE / 2, 0, SIZE / 2); roadMat.map = roadTex(); roadMat.needsUpdate = true;
   // lane dashes and zebra crossings
+  const edge = []; // yellow lines along both kerbs
+  for (let k = 0; k <= N; k++) for (let j = 0; j < N; j++) for (const o of [-7.3, 7.3]) { const c = k * CELL + ROAD / 2 + o, m = ROAD + j * CELL + BLOCK / 2; edge.push({ x: c, z: m, sx: 0.16, sz: BLOCK - 1 }, { x: m, z: c, sx: BLOCK - 1, sz: 0.16 }); }
+  instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat(0xd9a21f), edge, (d, p) => { d.position.set(p.x, 0.025, p.z); d.scale.set(p.sx, 1, p.sz); }).castShadow = false;
   const paint = [];
   for (let i = 0; i <= N; i++) {
     const c = i * CELL + ROAD / 2;
@@ -701,6 +740,14 @@ function buildStatic() {
   const bg = new Geo(); bg.box(0, 0.75, 0, 2, 0.7, 0.2, WHITE, CELLUV[STRIPE]); for (const x of [-0.8, 0.8]) bg.box(x, 0.35, 0, 0.14, 0.7, 0.5, DARK);
   instanced(bg.geometry(), CITY, barricades, (d, b) => { d.position.set(b.x, 0, b.z); d.rotation.y = b.alongX ? 0 : Math.PI / 2; });
   instanced(new THREE.ConeGeometry(0.3, 0.85, 10), mat(0xe2711d), cones, (d, c) => d.position.set(c.x, 0.42, c.z));
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), goods, (d, q) => { d.position.set(q.x, 0.3 + q.s / 2, q.z); d.rotation.y = q.yaw; d.scale.setScalar(q.s); });
+  // traffic lights on two corners of every junction (breakable)
+  const lights = [], tl = new Geo();
+  tl.box(0, 2.3, 0, 0.16, 4.6, 0.16, DARK); tl.box(0, 4.9, 0, 0.45, 1.3, 0.4, DARK); tl.box(0, 5.62, 0, 0.6, 0.1, 0.6, C(0xe6b422));
+  [0xd0342c, 0xe6b422, 0x3fae5a].forEach((c, k) => { for (const sz of [0.21, -0.21]) tl.box(0, 5.3 - k * 0.4, sz, 0.26, 0.26, 0.04, C(c)); for (const sx of [0.235, -0.235]) tl.box(sx, 5.3 - k * 0.4, 0, 0.04, 0.26, 0.26, C(c)); });
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) for (const [x, z] of [[i * CELL - 0.8, j * CELL - 0.8], [i * CELL + ROAD + 0.8, j * CELL + ROAD + 0.8]])
+    if (x > 2 && z > 2 && x < SIZE - 2 && z < SIZE - 2 && Math.floor((z - ROAD) / CELL) !== RAIL_J) { const t = { x, z }; lights.push(t); addWall(x - 0.15, x + 0.15, z - 0.15, z + 0.15).prop = t; }
+  instanced(tl.geometry(), CITY, lights, (d, t) => d.position.set(t.x, 0.3, t.z));
 
   const S = new Geo(), blank = CELLUV[BLANK];
   // clock tower roundabout where the boulevard meets the old town road
@@ -956,8 +1003,9 @@ function stunt(name, base) {
 }
 const dropCombo = () => { combo = 0; comboT = 0; $('combo').style.display = 'none'; };
 
-function spot() { // a pavement spot plus the yaw that faces the road
-  let i, j; do { i = (Math.random() * N) | 0; j = (Math.random() * N) | 0; } while (j === RAIL_J);
+function spot(ci, cj) { // a pavement spot plus the yaw that faces the road; with ci, cj: that block or one next to it
+  const near = c => clamp(c + ((Math.random() * 3) | 0) - 1, 0, N - 1);
+  let i, j; do { i = ci == null ? (Math.random() * N) | 0 : near(ci); j = ci == null ? (Math.random() * N) | 0 : near(cj); } while (j === RAIL_J);
   const x0 = ROAD + i * CELL, z0 = ROAD + j * CELL, s = rand(6, BLOCK - 6);
   return pick([[x0 + WALK / 2, z0 + s, -Math.PI / 2], [x0 + BLOCK - WALK / 2, z0 + s, Math.PI / 2], [x0 + s, z0 + WALK / 2, Math.PI], [x0 + s, z0 + BLOCK - WALK / 2, 0]]);
 }
@@ -995,11 +1043,45 @@ function addAnimal(kind) {
   animals.push({ o, kind, lazy: kind === 'cow' && Math.random() < 0.4, h: o.rotation.y, v: 0, timer: 0, flee: 0, r: { cow: 1.1, dog: 0.5, cat: 0.35 }[kind] });
   play(o, /Idle$/);
 }
-function addWalker() { // pedestrians walk up and down one block's pavement
-  const [x, z, yaw] = spot(), o = indian(), alongZ = Math.abs(Math.sin(yaw)) > 0.5;
-  o.position.set(x, 0.3, z); scene.add(o); play(o, /Walk$/);
-  const i = Math.floor((alongZ ? z : x) / CELL), lo = ROAD + i * CELL + 2, hi = ROAD + i * CELL + BLOCK - 2;
-  walkers.push({ o, alongZ, lo, hi, dir: pick([1, -1]), v: rand(1.1, 1.6) });
+// the crowd: people walk up and down one block's pavement, a quarter stand around.
+// There are only a few dozen, but any that fall out of sight are moved to a pavement near the scooter, so the streets around you stay busy.
+function placeWalker(w, [x, z, yaw]) {
+  const alongZ = Math.abs(Math.sin(yaw)) > 0.5, i = Math.floor((alongZ ? z : x) / CELL);
+  w.o.position.set(x, 0.3, z); w.alongZ = alongZ; w.lo = ROAD + i * CELL + 2; w.hi = ROAD + i * CELL + BLOCK - 2;
+  if (w.still) w.o.rotation.y = yaw + rand(-1, 1);
+}
+// standing crowd: a few people are posed once, baked to plain geometry and drawn as instanced batches, so 160 of them cost about a dozen draw calls.
+// shortcut: they have no collision and never move; upgrade to animated instancing if they need to react.
+const crowd = [];
+let crowdI = 0;
+function nearSpot() { // a pavement spot near the scooter that will not pop into view: close if behind you, further off if ahead
+  const sp = spot(clamp(Math.floor((pos.x - ROAD / 2) / CELL), 0, N - 1), clamp(Math.floor((pos.z - ROAD / 2) / CELL), 0, N - 1)), dx = sp[0] - pos.x, dz = sp[1] - pos.z, d = Math.hypot(dx, dz);
+  return d < 95 && d > (dx * Math.sin(heading) + dz * Math.cos(heading) < 0 ? 25 : 50) ? sp : null;
+}
+function seat(c, sp) {
+  const j = rand(-0.9, 0.9); c.x = sp[0] + Math.sin(sp[2]) * j; c.z = sp[1] + Math.cos(sp[2]) * j;
+  dummy.position.set(c.x, 0.3, c.z); dummy.rotation.set(0, sp[2] + rand(-1.6, 1.6), 0); dummy.scale.setScalar(rand(0.92, 1.06)); dummy.updateMatrix();
+  for (const m of c.parts) { m.setMatrixAt(c.k, dummy.matrix); m.instanceMatrix.needsUpdate = true; }
+}
+function staticCrowd(variants = 10, each = 16) {
+  const v = new THREE.Vector3();
+  for (let n = 0; n < variants; n++) {
+    const o = indian(), parts = []; play(o, /Idle$/); o.userData.mx.update(rand(0, 2)); o.updateMatrixWorld(true);
+    o.traverse(m => {
+      if (!m.isSkinnedMesh) return;
+      m.skeleton.update(); const g = m.geometry.clone(), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); p.setXYZ(i, v.x, v.y, v.z); }
+      g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.computeVertexNormals();
+      const im = new THREE.InstancedMesh(g, m.material, each); im.frustumCulled = false; im.receiveShadow = true; scene.add(im); parts.push(im);
+    });
+    dispose(o);
+    for (let k = 0; k < each; k++) { const c = { parts, k, x: 0, z: 0 }; seat(c, spot(4, 5)); crowd.push(c); }
+  }
+}
+function addWalker() {
+  const o = indian(), still = Math.random() < 0.25, w = { o, crowd: true, still, dir: pick([1, -1]), v: rand(1.1, 1.6) };
+  o.traverse(m => { if (m.isMesh) m.castShadow = false; }); o.userData.half = true;
+  scene.add(o); play(o, still ? /Idle$/ : /Walk$/); placeWalker(w, spot(4, 5)); walkers.push(w);
 }
 const times = (n, f) => { for (let k = 0; k < n; k++) f(); };
 const ringGeo = new THREE.RingGeometry(2.6, 3.3, 28).rotateX(-Math.PI / 2), markGeo = new THREE.ConeGeometry(0.45, 0.9, 4).rotateX(Math.PI);
@@ -1213,6 +1295,7 @@ function update(dt, now) {
   }
   for (const w of walkers) {
     const o = w.o.position, k = w.alongZ ? 'z' : 'x';
+    if (w.crowd && Math.hypot(pos.x - o.x, pos.z - o.z) > 100) { const sp = nearSpot(); if (sp) placeWalker(w, sp); } // out of sight: move near the scooter
     if (!w.still) {
       o[k] += w.dir * w.v * dt;
       if (o[k] < w.lo || o[k] > w.hi) { w.dir *= -1; o[k] = clamp(o[k], w.lo, w.hi); }
@@ -1222,6 +1305,7 @@ function update(dt, now) {
     const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz);
     if (alt < 1.5 && d < 1.2 && d > 0) { pos.x = o.x + dx / d * 1.2; pos.z = o.z + dz / d * 1.2; if (Math.abs(speed) > 8) flash('SORRY JI!'); speed *= 0.8; }
   }
+  for (let n = 0; n < 6 && crowd.length; n++) { const c = crowd[crowdI++ % crowd.length]; if (Math.hypot(c.x - pos.x, c.z - pos.z) > 100) { const sp = nearSpot(); if (sp) seat(c, sp); } }
   pos.x = clamp(pos.x, R, SIZE - R); pos.z = clamp(pos.z, R, SIZE + BEACH);
 
   const onPave = v => { const m = (v - ROAD) % CELL; return v > ROAD && m < BLOCK; };
@@ -1348,7 +1432,7 @@ function render(dt, now) {
   hornT -= dt;
   for (const o of actors) { // distance culling: far characters are neither animated nor drawn
     if (o.parent === scene) { const dx = o.position.x - pos.x, dz = o.position.z - pos.z; if (!(o.visible = dx * dx + dz * dz < CULL * CULL)) continue; }
-    o.userData.mx.update(dt);
+    if (o.userData.half) { if ((frameN + o.id) & 1) o.userData.mx.update(dt * 2); } else o.userData.mx.update(dt);
   }
   if (rider) riderPose(dt, now);
   renderer.shadowMap.needsUpdate = (frameN++ & 1) === 0;
@@ -1373,14 +1457,14 @@ layoutCity(); buildStatic(); bar(0.3);
 let essential = 0;
 await Promise.all(['scooter', 'man'].map(n => load(n).then(() => bar(0.3 + ++essential * 0.35))));
 setupPlayer(); instancedModel('scooter', parked); applyLook(); drawMenu(); drawGoals();
-times(12, () => spawnCar('auto')); times(10, addWalker); times(6, spawnPassenger);
+times(12, () => spawnCar('auto')); times(12, addWalker); times(6, spawnPassenger);
 for (const B of blocks) if (Math.max(Math.abs(B.i - 4), Math.abs(B.j - 5)) <= 2) buildChunk(B);
 $('go').disabled = false; $('go').textContent = 'RIDE!';
 $('go').onclick = () => { $('overlay').style.display = 'none'; mode = save.mode; BK = BIKES[save.bike]; document.body.classList.add('playing'); running = true; initAudio(); };
 
-const LATER = [['taxi', () => times(9, () => spawnCar('car'))], ['woman2', () => { times(6, addWalker); streetLife(); }], ['cow', () => times(16, () => addAnimal('cow'))],
+const LATER = [['taxi', () => times(9, () => spawnCar('car'))], ['woman2', () => { times(12, addWalker); streetLife(); }], ['cow', () => times(16, () => addAnimal('cow'))],
   ['dog', () => times(14, () => addAnimal('dog'))], ['bus', () => times(3, () => spawnCar('bus'))], ['cat', () => times(12, () => addAnimal('cat'))],
-  ['woman', () => times(6, addWalker)], ['palm', () => instancedModel('palm', palmSpots)],
+  ['woman', () => { times(12, addWalker); staticCrowd(); }], ['palm', () => instancedModel('palm', palmSpots)],
   ['stall', () => instancedModel('stall', stallSpots.filter(s => s.kind === 'stall'))], ['stall2', () => instancedModel('stall2', stallSpots.filter(s => s.kind === 'stall2'))]];
 let streamed = 0;
 (async () => {
@@ -1400,7 +1484,7 @@ renderer.setAnimationLoop(now => {
   render(dtS, now / 1000);
 });
 window.__game = { get speed() { return speed; }, get time() { return time; }, get ride() { return ride; }, get cash() { return cash; }, waiting, animals, cars, blocks, pos, scene, camera, renderer,
-  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, get alt() { return alt; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set rain(v) { rainAt = v ? elapsed : 1e9; }, get rainK() { return rainK; }, goals, save, smashed, FLY, get elapsed() { return elapsed; }, get rides() { return rides; }, set rides(v) { rides = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
+  get rider() { return rider; }, get bike() { return bike; }, get train() { return train; }, get streamed() { return streamed; }, get pr() { return pr; }, get heading() { return heading; }, parked, trees, stallSpots, bits, set heading(v) { heading = vdir = v; camYaw = v; }, ramps, walkers, crowd, get alt() { return alt; }, get combo() { return combo; }, get tips() { return tips; }, set tod(v) { tod = v; }, set rain(v) { rainAt = v ? elapsed : 1e9; }, get rainK() { return rainK; }, goals, save, smashed, FLY, get elapsed() { return elapsed; }, get rides() { return rides; }, set rides(v) { rides = v; }, set time(v) { time = v; }, POSE, set speed(v) { speed = v; }, set waveT(v) { waveT = v; } }; // test hook
 </script>
 </body>
 </html>
